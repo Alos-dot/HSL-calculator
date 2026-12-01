@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HSL lippuhintalaskuri</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2430;--muted:#667085;--line:#d9dde4;--accent:#007ac9;--good:#0a7d3c;--goodbg:#e6f4ec}
+@media (prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1e2229;--text:#e8ebf0;--muted:#9aa3b2;--line:#323843;--accent:#4aa8e8;--good:#5ccf8b;--goodbg:#173326}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:8px 0 16px}
+h2{font-size:1.05rem;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+label{display:block;font-size:.9rem;color:var(--muted);margin-bottom:4px}
+input{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+table{width:100%;border-collapse:collapse}
+td,th{padding:8px 4px;text-align:left;border-bottom:1px solid var(--line)}
+td:last-child,th:last-child{text-align:right}
+tr.best td{color:var(--good);font-weight:600}
+.result{background:var(--goodbg);border-radius:10px;padding:14px;margin-bottom:12px}
+.result strong{font-size:1.3rem;color:var(--good)}
+.note{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+button{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
+button:hover{border-color:var(--accent)}
+details summary{cursor:pointer;font-weight:600}
+.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:12px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>HSL lippuhintalaskuri</h1>
+
+<section class="card">
+  <h2>Matkustustarve</h2>
+  <div class="row">
+    <div><label for="trips">AB-matkojen määrä</label><input id="trips" type="number" min="0" step="1" inputmode="numeric" value="6"></div>
+    <div><label for="days">Vuorokausien lukumäärä</label><input id="days" type="number" min="1" step="1" inputmode="numeric" value="2"></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Hinta eri lipputyypeillä</h2>
+  <div id="result"></div>
+  <table id="table"></table>
+  <p class="note" id="note"></p>
+</section>
+
+<section class="card">
+  <details>
+    <summary>Muokkaa lippujen hintoja</summary>
+    <div class="grid3">
+      <div><label for="p_single">Kertalippu AB (€)</label><input id="p_single" type="number" min="0" step="0.01" inputmode="decimal"></div>
+      <div><label for="p_s10">Sarjalippu 10 (€)</label><input id="p_s10" type="number" min="0" step="0.01" inputmode="decimal"></div>
+      <div><label for="p_s20">Sarjalippu 20 (€)</label><input id="p_s20" type="number" min="0" step="0.01" inputmode="decimal"></div>
+    </div>
+    <label>Vuorokausilippujen hinnat (€)</label>
+    <table id="vrkTable"></table>
+    <p class="note">Hinnat tallentuvat tämän selaimen muistiin. Oletushinnat ovat koodissa; muuta ne tiedoston alussa olevaan DEFAULTS-osioon, jos haluat uudet hinnat kaikille käyttäjille.</p>
+    <p><button id="reset" type="button">Palauta oletushinnat</button></p>
+  </details>
+</section>
+</main>
+
+<script>
+// --- OLETUSHINNAT: päivitä tähän, kun HSL muuttaa hintoja ---
+const DEFAULTS = {
+  single: 3.2,          // kertalippu AB
+  series10: 28.8,       // 10 matkan sarjalippu, kokonaishinta
+  series20: 54.4,       // 20 matkan sarjalippu, kokonaishinta
+  vrk: { 1:10, 2:15, 3:20, 4:25, 5:30, 6:35, 7:40, 8:45, 9:50, 14:54.1, 30:72.1 } // vuorokausia: hinta
+};
+const KEY = "hsl-laskuri-hinnat-v1";
+let prices = JSON.parse(JSON.stringify(DEFAULTS));
+
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (saved && saved.vrk) prices = saved;
+} catch (e) {}
+
+const $ = id => document.getElementById(id);
+const eur = n => n.toLocaleString("fi-FI", {style:"currency", currency:"EUR"});
+const round2 = n => Math.round(n * 100) / 100;
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(prices)); } catch (e) {} }
+
+function vrkPrice(days) {
+  const keys = Object.keys(prices.vrk).map(Number).sort((a, b) => a - b);
+  if (prices.vrk[days] != null) return { price: prices.vrk[days], used: days };
+  const next = keys.find(k => k >= days && prices.vrk[k] > 0);
+  return next ? { price: prices.vrk[next], used: next } : null;
+}
+
+function calc() {
+  const trips = Math.max(0, parseFloat($("trips").value) || 0);
+  const days = Math.max(1, Math.round(parseFloat($("days").value) || 1));
+  const v = vrkPrice(days);
+  const opts = [
+    { name: "Kertalippuina", price: round2(trips * prices.single) },
+    { name: "10 sarjalla", price: round2(trips * round2(prices.series10 / 10)) },
+    { name: "20 sarjalla", price: round2(trips * round2(prices.series20 / 20)) }
+  ];
+  let note = "";
+  if (v) {
+    opts.push({ name: "Hinta " + days + " vrk lipulla", price: v.price });
+    if (v.used !== days) note = "Hinnastossa ei ole " + days + " vrk lippua, joten laskussa käytetään lähintä pidempää lippua (" + v.used + " vrk).";
+  } else {
+    note = "Hinnastossa ei ole " + days + " vrk tai sitä pidempää lippua, joten vuorokausilippua ei verrata.";
+  }
+  const sorted = [...opts].sort((a, b) => a.price - b.price);
+  const best = sorted[0], second = sorted[1];
+  $("result").innerHTML =
+    '<div class="result">Kannattavin valinta<br><strong>' + best.name + ' · ' + eur(best.price) + '</strong>' +
+    (second ? '<br>Säästö toiseksi halvimpaan (' + second.name + '): ' + eur(round2(second.price - best.price)) : '') + '</div>';
+  $("table").innerHTML = opts.map(o =>
+    '<tr class="' + (o === best ? "best" : "") + '"><td>' + o.name + '</td><td>' + eur(o.price) + '</td></tr>').join("");
+  $("note").textContent = note;
+}
+
+function renderPrices() {
+  $("p_single").value = prices.single;
+  $("p_s10").value = prices.series10;
+  $("p_s20").value = prices.series20;
+  const keys = Object.keys(prices.vrk).map(Number).sort((a, b) => a - b);
+  $("vrkTable").innerHTML = keys.map(k =>
+    '<tr><td>' + k + ' vrk</td><td><input type="number" min="0" step="0.01" inputmode="decimal" data-k="' + k + '" value="' + prices.vrk[k] + '"></td></tr>').join("");
+}
+
+function num(el) { const n = parseFloat(String(el.value).replace(",", ".")); return isNaN(n) || n < 0 ? 0 : n; }
+
+["trips", "days"].forEach(id => $(id).addEventListener("input", calc));
+$("p_single").addEventListener("input", e => { prices.single = num(e.target); save(); calc(); });
+$("p_s10").addEventListener("input", e => { prices.series10 = num(e.target); save(); calc(); });
+$("p_s20").addEventListener("input", e => { prices.series20 = num(e.target); save(); calc(); });
+$("vrkTable").addEventListener("input", e => {
+  const k = e.target.dataset.k;
+  if (k) { prices.vrk[k] = num(e.target); save(); calc(); }
+});
+$("reset").addEventListener("click", () => {
+  prices = JSON.parse(JSON.stringify(DEFAULTS));
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  renderPrices(); calc();
+});
+
+renderPrices();
+calc();
+</script>
+</body>
+</html>
