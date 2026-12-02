@@ -14,9 +14,8 @@ h1{font-size:1.4rem;margin:8px 0 16px}
 h2{font-size:1.05rem;margin:0 0 12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
 label{display:block;font-size:.9rem;color:var(--muted);margin-bottom:4px}
-input{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
-.row label{line-height:1.3}
+input,select{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
 table{width:100%;border-collapse:collapse}
 td,th{padding:8px 4px;text-align:left;border-bottom:1px solid var(--line)}
 td:last-child,th:last-child{text-align:right}
@@ -27,7 +26,7 @@ tr.best td{color:var(--good);font-weight:600}
 button{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
 button:hover{border-color:var(--accent)}
 details summary{cursor:pointer;font-weight:600}
-.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:12px 0}
+.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:12px 0}
 </style>
 </head>
 <body>
@@ -36,8 +35,10 @@ details summary{cursor:pointer;font-weight:600}
 
 <section class="card">
   <h2>Matkustustarve</h2>
+  <label for="zone">Lippualue</label>
+  <select id="zone"></select>
   <div class="row">
-    <div><label for="trips">AB-matkojen määrä</label><input id="trips" type="number" min="0" step="1" inputmode="numeric" value="6"></div>
+    <div><label for="trips">Matkojen määrä</label><input id="trips" type="number" min="0" step="1" inputmode="numeric" value="6"></div>
     <div><label for="days">Vuorokausien lukumäärä</label><input id="days" type="number" min="1" step="1" inputmode="numeric" value="2"></div>
   </div>
 </section>
@@ -52,64 +53,68 @@ details summary{cursor:pointer;font-weight:600}
 <section class="card">
   <details>
     <summary>Muokkaa lippujen hintoja</summary>
-    <div class="grid3">
-      <div><label for="p_single">Kertalippu AB (€)</label><input id="p_single" type="number" min="0" step="0.01" inputmode="decimal"></div>
-      <div><label for="p_s10">Sarjalippu 10 (€)</label><input id="p_s10" type="number" min="0" step="0.01" inputmode="decimal"></div>
-      <div><label for="p_s20">Sarjalippu 20 (€)</label><input id="p_s20" type="number" min="0" step="0.01" inputmode="decimal"></div>
-    </div>
-    <label>Vuorokausilippujen hinnat (€)</label>
-    <table id="vrkTable"></table>
-    <p class="note">Hinnat tallentuvat tämän selaimen muistiin. Oletushinnat on muokattava koodiin.</p>
+    <p class="note">Muokattavat hinnat koskevat valittua lippualuetta. Aikuisen hinnat (HSL-sovellus ja HSL-kortti).</p>
+    <div class="grid3" id="priceFields"></div>
+    <p class="note">Jos jonkin lipun hinta on 0, sitä ei oteta vertailuun. Hinnat tallentuvat tämän selaimen muistiin. Jos haluat uudet hinnat kaikille käyttäjille, muuta ne tiedoston alussa olevaan DEFAULTS-osioon.</p>
     <p><button id="reset" type="button">Palauta oletushinnat</button></p>
   </details>
 </section>
+
+<p class="note">Oletushinnat: HSL:n hinnasto, voimassa 2.6.2026 alkaen (kertalippu 1.1.2026 alkaen), haettu 2.12.2026. Hinnat nousevat 1.1.2027 keskimäärin 1,8 % (esim. AB-kertalippu 3,35 € ja 30 vrk AB-kausilippu 75,30 €). Päivitä silloin hinnat, kun HSL julkaisee koko hinnaston. Tarkista aina hinnat osoitteesta hsl.fi.</p>
 </main>
 
 <script>
-// --- OLETUSHINNAT: päivitä tähän, kun HSL muuttaa hintoja ---
+// --- OLETUSHINNAT (aikuinen, HSL-sovellus / HSL-kortti). Päivitä tähän, kun HSL muuttaa hintoja ---
+// single = kertalippu, s10 / s20 = sarjalipun kokonaishinta, day1 = 1 vrk lippu,
+// season14 / season30 = 14 / 30 vrk kausilippu (0 = ei vertailussa)
 const DEFAULTS = {
-  single: 3.2,          // kertalippu AB
-  series10: 28.8,       // 10 matkan sarjalippu, kokonaishinta
-  series20: 54.4,       // 20 matkan sarjalippu, kokonaishinta
-  vrk: { 1:10, 2:15, 3:20, 4:25, 5:30, 6:35, 7:40, 8:45, 9:50, 14:54.1, 30:72.1 } // vuorokausia: hinta
+  "2": { label: "AB, BC, CD tai DE (2 vyöhykettä)",  single: 3.30, s10: 29.70, s20: 56.10,  day1: 10.60, season14: 0, season30: 73.90 },
+  "3": { label: "ABC, BCD tai CDE (3 vyöhykettä)",   single: 4.50, s10: 40.50, s20: 76.50,  day1: 12.80, season14: 0, season30: 110.40 },
+  "4": { label: "ABCD tai BCDE (4 vyöhykettä)",      single: 5.00, s10: 45.00, s20: 85.60,  day1: 13.80, season14: 0, season30: 121.80 },
+  "5": { label: "ABCDE (5 vyöhykettä)",              single: 6.10, s10: 54.90, s20: 103.70, day1: 17.20, season14: 0, season30: 0 }
 };
-const KEY = "hsl-laskuri-hinnat-v1";
-let prices = JSON.parse(JSON.stringify(DEFAULTS));
+const FIELDS = [
+  ["single", "Kertalippu (€)"], ["s10", "Sarjalippu 10 (€)"], ["s20", "Sarjalippu 20 (€)"],
+  ["day1", "Vuorokausilippu 1 vrk (€)"], ["season14", "Kausilippu 14 vrk (€)"], ["season30", "Kausilippu 30 vrk (€)"]
+];
+const KEY = "hsl-laskuri-v2";
+const clone = o => JSON.parse(JSON.stringify(o));
+let state = { zone: "2", prices: clone(DEFAULTS) };
 
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
-  if (saved && saved.vrk) prices = saved;
+  if (saved && saved.prices) {
+    Object.keys(DEFAULTS).forEach(z => { if (saved.prices[z]) Object.assign(state.prices[z], saved.prices[z]); });
+    if (DEFAULTS[saved.zone]) state.zone = saved.zone;
+  }
 } catch (e) {}
 
 const $ = id => document.getElementById(id);
 const eur = n => n.toLocaleString("fi-FI", {style:"currency", currency:"EUR"});
 const round2 = n => Math.round(n * 100) / 100;
-
-function save() { try { localStorage.setItem(KEY, JSON.stringify(prices)); } catch (e) {} }
-
-function vrkPrice(days) {
-  const keys = Object.keys(prices.vrk).map(Number).sort((a, b) => a - b);
-  if (prices.vrk[days] != null) return { price: prices.vrk[days], used: days };
-  const next = keys.find(k => k >= days && prices.vrk[k] > 0);
-  return next ? { price: prices.vrk[next], used: next } : null;
-}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
 function calc() {
+  const p = state.prices[state.zone];
   const trips = Math.max(0, parseFloat($("trips").value) || 0);
   const days = Math.max(1, Math.round(parseFloat($("days").value) || 1));
-  const v = vrkPrice(days);
-  const opts = [
-    { name: "Kertalippuina", price: round2(trips * prices.single) },
-    { name: "10 sarjalla", price: round2(trips * round2(prices.series10 / 10)) },
-    { name: "20 sarjalla", price: round2(trips * round2(prices.series20 / 20)) }
-  ];
+  const opts = [];
+  if (p.single > 0) opts.push({ name: "Kertalippuina", price: round2(trips * p.single) });
+  if (p.s10 > 0) opts.push({ name: "10 sarjalla", price: round2(trips * round2(p.s10 / 10)) });
+  if (p.s20 > 0) opts.push({ name: "20 sarjalla", price: round2(trips * round2(p.s20 / 20)) });
   let note = "";
-  if (v) {
-    opts.push({ name: "Hinta " + days + " vrk lipulla", price: v.price });
-    if (v.used !== days) note = "Hinnastossa ei ole " + days + " vrk lippua, joten laskussa käytetään lähintä pidempää lippua (" + v.used + " vrk).";
-  } else {
-    note = "Hinnastossa ei ole " + days + " vrk tai sitä pidempää lippua, joten vuorokausilippua ei verrata.";
+  if (days <= 13 && p.day1 > 0) {
+    // HSL:n hinnoittelu: n vuorokautta = 1 vrk hinta × (n + 1) / 2
+    opts.push({ name: "Hinta " + days + " vrk lipulla", price: round2(p.day1 * (days + 1) / 2) });
+  } else if (days > 13) {
+    note = "Vuorokausilippuja myydään 1–13 vuorokaudelle.";
   }
+  if (days >= 7) {
+    [[14, p.season14], [30, p.season30]].forEach(s => {
+      if (s[1] > 0 && s[0] >= days) opts.push({ name: s[0] + " vrk kausilippu", price: s[1] });
+    });
+  }
+  if (!opts.length) { $("result").innerHTML = ""; $("table").innerHTML = ""; $("note").textContent = "Ei vertailtavia hintoja."; return; }
   const sorted = [...opts].sort((a, b) => a.price - b.price);
   const best = sorted[0], second = sorted[1];
   $("result").innerHTML =
@@ -120,32 +125,28 @@ function calc() {
   $("note").textContent = note;
 }
 
-function renderPrices() {
-  $("p_single").value = prices.single;
-  $("p_s10").value = prices.series10;
-  $("p_s20").value = prices.series20;
-  const keys = Object.keys(prices.vrk).map(Number).sort((a, b) => a - b);
-  $("vrkTable").innerHTML = keys.map(k =>
-    '<tr><td>' + k + ' vrk</td><td><input type="number" min="0" step="0.01" inputmode="decimal" data-k="' + k + '" value="' + prices.vrk[k] + '"></td></tr>').join("");
+function renderFields() {
+  const p = state.prices[state.zone];
+  $("priceFields").innerHTML = FIELDS.map(f =>
+    '<div><label>' + f[1] + '</label><input type="number" min="0" step="0.01" inputmode="decimal" data-f="' + f[0] + '" value="' + p[f[0]] + '"></div>').join("");
 }
 
 function num(el) { const n = parseFloat(String(el.value).replace(",", ".")); return isNaN(n) || n < 0 ? 0 : n; }
 
+$("zone").innerHTML = Object.keys(DEFAULTS).map(z => '<option value="' + z + '">' + DEFAULTS[z].label + '</option>').join("");
+$("zone").value = state.zone;
+$("zone").addEventListener("change", e => { state.zone = e.target.value; save(); renderFields(); calc(); });
 ["trips", "days"].forEach(id => $(id).addEventListener("input", calc));
-$("p_single").addEventListener("input", e => { prices.single = num(e.target); save(); calc(); });
-$("p_s10").addEventListener("input", e => { prices.series10 = num(e.target); save(); calc(); });
-$("p_s20").addEventListener("input", e => { prices.series20 = num(e.target); save(); calc(); });
-$("vrkTable").addEventListener("input", e => {
-  const k = e.target.dataset.k;
-  if (k) { prices.vrk[k] = num(e.target); save(); calc(); }
+$("priceFields").addEventListener("input", e => {
+  const f = e.target.dataset.f;
+  if (f) { state.prices[state.zone][f] = num(e.target); save(); calc(); }
 });
 $("reset").addEventListener("click", () => {
-  prices = JSON.parse(JSON.stringify(DEFAULTS));
-  try { localStorage.removeItem(KEY); } catch (e) {}
-  renderPrices(); calc();
+  state.prices[state.zone] = clone(DEFAULTS[state.zone]);
+  save(); renderFields(); calc();
 });
 
-renderPrices();
+renderFields();
 calc();
 </script>
 </body>
