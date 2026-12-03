@@ -10,12 +10,16 @@
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
 main{max-width:640px;margin:0 auto;padding:16px}
-h1{font-size:1.4rem;margin:8px 0 16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 16px}
+h1{font-size:1.4rem;margin:0}
 h2{font-size:1.05rem;margin:0 0 12px}
+.lang{display:flex;gap:6px;flex-shrink:0}
+.lang button{padding:6px 10px;font-size:.9rem}
+.lang button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
 label{display:block;font-size:.9rem;color:var(--muted);margin-bottom:4px}
-input,select{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+input,select{width:100%;min-width:0;height:44px;font:inherit;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;align-items:end}
 table{width:100%;border-collapse:collapse}
 td,th{padding:8px 4px;text-align:left;border-bottom:1px solid var(--line)}
 td:last-child,th:last-child{text-align:right}
@@ -26,25 +30,32 @@ tr.best td{color:var(--good);font-weight:600}
 button{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
 button:hover{border-color:var(--accent)}
 details summary{cursor:pointer;font-weight:600}
-.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:12px 0}
+.grid3{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0;align-items:end}
+@media (min-width:520px){.grid3{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
 <body>
 <main>
-<h1>HSL lippuhintalaskuri</h1>
+<header>
+  <h1 data-i18n="h1">HSL lippuhintalaskuri</h1>
+  <div class="lang" role="group" aria-label="Language / Kieli">
+    <button type="button" data-lang="fi" aria-pressed="true">FI</button>
+    <button type="button" data-lang="en" aria-pressed="false">EN</button>
+  </div>
+</header>
 
 <section class="card">
-  <h2>Matkustustarve</h2>
-  <label for="zone">Lippualue</label>
+  <h2 data-i18n="needTitle">Matkustustarve</h2>
+  <label for="zone" data-i18n="zoneLabel">Lippualue</label>
   <select id="zone"></select>
   <div class="row">
-    <div><label for="trips">Matkojen määrä</label><input id="trips" type="number" min="0" step="1" inputmode="numeric" value="6"></div>
-    <div><label for="days">Vuorokausien lukumäärä</label><input id="days" type="number" min="1" step="1" inputmode="numeric" value="2"></div>
+    <div><label for="trips" data-i18n="tripsLabel">Matkojen määrä</label><input id="trips" type="number" min="0" step="1" inputmode="numeric" value="6"></div>
+    <div><label for="days" data-i18n="daysLabel">Vuorokaudet</label><input id="days" type="number" min="1" step="1" inputmode="numeric" value="2"></div>
   </div>
 </section>
 
 <section class="card">
-  <h2>Hinta eri lipputyypeillä</h2>
+  <h2 data-i18n="resultTitle">Hinta eri lipputyypeillä</h2>
   <div id="result"></div>
   <table id="table"></table>
   <p class="note" id="note"></p>
@@ -52,102 +63,160 @@ details summary{cursor:pointer;font-weight:600}
 
 <section class="card">
   <details>
-    <summary>Muokkaa lippujen hintoja</summary>
-    <p class="note">Muokattavat hinnat koskevat valittua lippualuetta. Aikuisen hinnat (HSL-sovellus ja HSL-kortti).</p>
+    <summary data-i18n="editSummary">Muokkaa lippujen hintoja</summary>
+    <p class="note" data-i18n="editHint"></p>
     <div class="grid3" id="priceFields"></div>
-    <p class="note">Jos jonkin lipun hinta on 0, sitä ei oteta vertailuun. Hinnat tallentuvat tämän selaimen muistiin. Jos haluat uudet hinnat kaikille käyttäjille, muuta ne tiedoston alussa olevaan DEFAULTS-osioon.</p>
-    <p><button id="reset" type="button">Palauta oletushinnat</button></p>
+    <p class="note" data-i18n="editNote"></p>
+    <p><button id="reset" type="button" data-i18n="reset">Palauta oletushinnat</button></p>
   </details>
 </section>
 
-<p class="note">Oletushinnat: HSL:n hinnasto, voimassa 2.6.2026 alkaen (kertalippu 1.1.2026 alkaen), haettu 2.12.2026. Hinnat nousevat 1.1.2027 keskimäärin 1,8 % (esim. AB-kertalippu 3,35 € ja 30 vrk AB-kausilippu 75,30 €). Päivitä silloin hinnat, kun HSL julkaisee koko hinnaston. Tarkista aina hinnat osoitteesta hsl.fi.</p>
+<p class="note" data-i18n="footer"></p>
 </main>
 
 <script>
-// --- OLETUSHINNAT (aikuinen, HSL-sovellus / HSL-kortti). Päivitä tähän, kun HSL muuttaa hintoja ---
-// single = kertalippu, s10 / s20 = sarjalipun kokonaishinta, day1 = 1 vrk lippu,
-// season14 / season30 = 14 / 30 vrk kausilippu (0 = ei vertailussa)
+// Default prices: adult, HSL app / HSL card. See README.md for how to update them.
+// single = single ticket, s10 / s20 = total price of a 10 / 20-journey ticket,
+// day1 = 1-day ticket, season14 / season30 = 14 / 30-day season ticket (0 = not compared)
 const DEFAULTS = {
-  "2": { label: "AB, BC, CD tai DE (2 vyöhykettä)",  single: 3.30, s10: 29.70, s20: 56.10,  day1: 10.60, season14: 0, season30: 73.90 },
-  "3": { label: "ABC, BCD tai CDE (3 vyöhykettä)",   single: 4.50, s10: 40.50, s20: 76.50,  day1: 12.80, season14: 0, season30: 110.40 },
-  "4": { label: "ABCD tai BCDE (4 vyöhykettä)",      single: 5.00, s10: 45.00, s20: 85.60,  day1: 13.80, season14: 0, season30: 121.80 },
-  "5": { label: "ABCDE (5 vyöhykettä)",              single: 6.10, s10: 54.90, s20: 103.70, day1: 17.20, season14: 0, season30: 0 }
+  "2": { single: 3.30, s10: 29.70, s20: 56.10,  day1: 10.60, season14: 0, season30: 73.90 },
+  "3": { single: 4.50, s10: 40.50, s20: 76.50,  day1: 12.80, season14: 0, season30: 110.40 },
+  "4": { single: 5.00, s10: 45.00, s20: 85.60,  day1: 13.80, season14: 0, season30: 121.80 },
+  "5": { single: 6.10, s10: 54.90, s20: 103.70, day1: 17.20, season14: 0, season30: 0 }
 };
-const FIELDS = [
-  ["single", "Kertalippu (€)"], ["s10", "Sarjalippu 10 (€)"], ["s20", "Sarjalippu 20 (€)"],
-  ["day1", "Vuorokausilippu 1 vrk (€)"], ["season14", "Kausilippu 14 vrk (€)"], ["season30", "Kausilippu 30 vrk (€)"]
-];
-const KEY = "hsl-laskuri-v2";
+const FIELD_KEYS = ["single", "s10", "s20", "day1", "season14", "season30"];
+const PRICES_KEY = "hsl-laskuri-v2";
+const LANG_KEY = "hsl-laskuri-lang";
+
+const TEXT = {
+  fi: {
+    title: "HSL lippuhintalaskuri", h1: "HSL lippuhintalaskuri",
+    needTitle: "Matkustustarve", zoneLabel: "Lippualue", tripsLabel: "Matkojen määrä", daysLabel: "Vuorokaudet",
+    resultTitle: "Hinta eri lipputyypeillä",
+    editSummary: "Muokkaa lippujen hintoja",
+    editHint: "Muokattavat hinnat koskevat valittua lippualuetta. Aikuisen hinnat (HSL-sovellus ja HSL-kortti).",
+    editNote: "Jos jonkin lipun hinta on 0, sitä ei oteta vertailuun. Muokatut hinnat tallentuvat tämän laitteen selaimeen.",
+    reset: "Palauta oletushinnat",
+    footer: "Hinnat perustuvat HSL:n hinnastoon (voimassa 2.6.2026 alkaen). HSL:n hinnat nousevat 1.1.2027 keskimäärin 1,8 %. Tarkista ajantasaiset hinnat osoitteesta hsl.fi.",
+    best: "Kannattavin valinta",
+    saving: (name, amt) => "Säästö toiseksi halvimpaan (" + name + "): " + amt,
+    single: "Kertaliput", s10: "Sarjalippu 10", s20: "Sarjalippu 20",
+    day: n => "Vuorokausilippu (" + n + " vrk)", season: n => "Kausilippu (" + n + " vrk)",
+    dayMax: "Vuorokausilippuja myydään 1–13 vuorokaudelle.",
+    none: "Ei vertailtavia hintoja.",
+    fields: { single: "Kertalippu (€)", s10: "Sarjalippu 10 (€)", s20: "Sarjalippu 20 (€)", day1: "Vuorokausilippu 1 vrk (€)", season14: "Kausilippu 14 vrk (€)", season30: "Kausilippu 30 vrk (€)" },
+    zones: { "2": "AB, BC, CD tai DE (2 vyöhykettä)", "3": "ABC, BCD tai CDE (3 vyöhykettä)", "4": "ABCD tai BCDE (4 vyöhykettä)", "5": "ABCDE (5 vyöhykettä)" },
+    locale: "fi-FI"
+  },
+  en: {
+    title: "HSL ticket price calculator", h1: "HSL ticket price calculator",
+    needTitle: "Your travel needs", zoneLabel: "Ticket zones", tripsLabel: "Number of trips", daysLabel: "Number of days",
+    resultTitle: "Price by ticket type",
+    editSummary: "Edit ticket prices",
+    editHint: "Prices apply to the selected zones. Adult fares (HSL app and HSL card).",
+    editNote: "A price of 0 excludes that ticket from the comparison. Edited prices are saved in this device’s browser.",
+    reset: "Restore default prices",
+    footer: "Prices are based on the HSL price list valid from 2 June 2026. HSL fares will rise by 1.8% on average on 1 January 2027. Check current prices at hsl.fi.",
+    best: "Cheapest option",
+    saving: (name, amt) => "Saving compared to the next cheapest (" + name + "): " + amt,
+    single: "Single tickets", s10: "10-journey ticket", s20: "20-journey ticket",
+    day: n => "Day ticket (" + n + (n === 1 ? " day)" : " days)"), season: n => "Season ticket (" + n + " days)",
+    dayMax: "Day tickets are sold for 1–13 days.",
+    none: "No prices to compare.",
+    fields: { single: "Single ticket (€)", s10: "10-journey ticket (€)", s20: "20-journey ticket (€)", day1: "Day ticket, 1 day (€)", season14: "Season ticket, 14 days (€)", season30: "Season ticket, 30 days (€)" },
+    zones: { "2": "AB, BC, CD or DE (2 zones)", "3": "ABC, BCD or CDE (3 zones)", "4": "ABCD or BCDE (4 zones)", "5": "ABCDE (5 zones)" },
+    locale: "en-IE"
+  }
+};
+
 const clone = o => JSON.parse(JSON.stringify(o));
+const $ = id => document.getElementById(id);
 let state = { zone: "2", prices: clone(DEFAULTS) };
+let lang = (navigator.language || "").toLowerCase().startsWith("fi") ? "fi" : "en";
 
 try {
-  const saved = JSON.parse(localStorage.getItem(KEY));
+  const saved = JSON.parse(localStorage.getItem(PRICES_KEY));
   if (saved && saved.prices) {
     Object.keys(DEFAULTS).forEach(z => { if (saved.prices[z]) Object.assign(state.prices[z], saved.prices[z]); });
     if (DEFAULTS[saved.zone]) state.zone = saved.zone;
   }
+  const l = localStorage.getItem(LANG_KEY);
+  if (l === "fi" || l === "en") lang = l;
 } catch (e) {}
 
-const $ = id => document.getElementById(id);
-const eur = n => n.toLocaleString("fi-FI", {style:"currency", currency:"EUR"});
+const t = () => TEXT[lang];
+const eur = n => n.toLocaleString(t().locale, {style: "currency", currency: "EUR"});
 const round2 = n => Math.round(n * 100) / 100;
-function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+function saveState() { try { localStorage.setItem(PRICES_KEY, JSON.stringify(state)); } catch (e) {} }
 
 function calc() {
-  const p = state.prices[state.zone];
+  const p = state.prices[state.zone], T = t();
   const trips = Math.max(0, parseFloat($("trips").value) || 0);
   const days = Math.max(1, Math.round(parseFloat($("days").value) || 1));
   const opts = [];
-  if (p.single > 0) opts.push({ name: "Kertalippuina", price: round2(trips * p.single) });
-  if (p.s10 > 0) opts.push({ name: "10 sarjalla", price: round2(trips * round2(p.s10 / 10)) });
-  if (p.s20 > 0) opts.push({ name: "20 sarjalla", price: round2(trips * round2(p.s20 / 20)) });
+  if (p.single > 0) opts.push({ name: T.single, price: round2(trips * p.single) });
+  if (p.s10 > 0) opts.push({ name: T.s10, price: round2(trips * round2(p.s10 / 10)) });
+  if (p.s20 > 0) opts.push({ name: T.s20, price: round2(trips * round2(p.s20 / 20)) });
   let note = "";
   if (days <= 13 && p.day1 > 0) {
-    // HSL:n hinnoittelu: n vuorokautta = 1 vrk hinta × (n + 1) / 2
-    opts.push({ name: "Hinta " + days + " vrk lipulla", price: round2(p.day1 * (days + 1) / 2) });
+    // HSL pricing: n days = 1-day price × (n + 1) / 2
+    opts.push({ name: T.day(days), price: round2(p.day1 * (days + 1) / 2) });
   } else if (days > 13) {
-    note = "Vuorokausilippuja myydään 1–13 vuorokaudelle.";
+    note = T.dayMax;
   }
   if (days >= 7) {
     [[14, p.season14], [30, p.season30]].forEach(s => {
-      if (s[1] > 0 && s[0] >= days) opts.push({ name: s[0] + " vrk kausilippu", price: s[1] });
+      if (s[1] > 0 && s[0] >= days) opts.push({ name: T.season(s[0]), price: s[1] });
     });
   }
-  if (!opts.length) { $("result").innerHTML = ""; $("table").innerHTML = ""; $("note").textContent = "Ei vertailtavia hintoja."; return; }
+  if (!opts.length) { $("result").innerHTML = ""; $("table").innerHTML = ""; $("note").textContent = T.none; return; }
   const sorted = [...opts].sort((a, b) => a.price - b.price);
   const best = sorted[0], second = sorted[1];
   $("result").innerHTML =
-    '<div class="result">Kannattavin valinta<br><strong>' + best.name + ' · ' + eur(best.price) + '</strong>' +
-    (second ? '<br>Säästö toiseksi halvimpaan (' + second.name + '): ' + eur(round2(second.price - best.price)) : '') + '</div>';
+    '<div class="result">' + T.best + '<br><strong>' + best.name + ' · ' + eur(best.price) + '</strong>' +
+    (second ? '<br>' + T.saving(second.name, eur(round2(second.price - best.price))) : '') + '</div>';
   $("table").innerHTML = opts.map(o =>
     '<tr class="' + (o === best ? "best" : "") + '"><td>' + o.name + '</td><td>' + eur(o.price) + '</td></tr>').join("");
   $("note").textContent = note;
 }
 
 function renderFields() {
-  const p = state.prices[state.zone];
-  $("priceFields").innerHTML = FIELDS.map(f =>
-    '<div><label>' + f[1] + '</label><input type="number" min="0" step="0.01" inputmode="decimal" data-f="' + f[0] + '" value="' + p[f[0]] + '"></div>').join("");
+  const p = state.prices[state.zone], F = t().fields;
+  $("priceFields").innerHTML = FIELD_KEYS.map(k =>
+    '<div><label>' + F[k] + '</label><input type="number" min="0" step="0.01" inputmode="decimal" data-f="' + k + '" value="' + p[k] + '"></div>').join("");
+}
+
+function applyLanguage() {
+  const T = t();
+  document.documentElement.lang = lang;
+  document.title = T.title;
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = T[el.dataset.i18n]; });
+  document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  $("zone").innerHTML = Object.keys(DEFAULTS).map(z => '<option value="' + z + '">' + T.zones[z] + '</option>').join("");
+  $("zone").value = state.zone;
+  renderFields();
+  calc();
 }
 
 function num(el) { const n = parseFloat(String(el.value).replace(",", ".")); return isNaN(n) || n < 0 ? 0 : n; }
 
-$("zone").innerHTML = Object.keys(DEFAULTS).map(z => '<option value="' + z + '">' + DEFAULTS[z].label + '</option>').join("");
-$("zone").value = state.zone;
-$("zone").addEventListener("change", e => { state.zone = e.target.value; save(); renderFields(); calc(); });
+document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => {
+  lang = b.dataset.lang;
+  try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+  applyLanguage();
+}));
+$("zone").addEventListener("change", e => { state.zone = e.target.value; saveState(); renderFields(); calc(); });
 ["trips", "days"].forEach(id => $(id).addEventListener("input", calc));
 $("priceFields").addEventListener("input", e => {
   const f = e.target.dataset.f;
-  if (f) { state.prices[state.zone][f] = num(e.target); save(); calc(); }
+  if (f) { state.prices[state.zone][f] = num(e.target); saveState(); calc(); }
 });
 $("reset").addEventListener("click", () => {
   state.prices[state.zone] = clone(DEFAULTS[state.zone]);
-  save(); renderFields(); calc();
+  saveState(); renderFields(); calc();
 });
 
-renderFields();
-calc();
+applyLanguage();
 </script>
 </body>
 </html>
