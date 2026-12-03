@@ -15,6 +15,12 @@
 - Shows the cheapest option and the saving versus the second cheapest
 - Editable ticket prices in the page; purchase history sheet excluded
 
+## 2026-12-03
+- Made the page end-user focused (removed developer instructions)
+- Aligned the trips and days inputs on mobile
+- Added Finnish/English language switcher
+- Added README with instructions for updating default prices
+
 ## Known limitations
 - Series ticket price is divided across the trips (no whole-series purchase mode)
 - 2027 prices (effective 1 Jan 2027) not yet included
